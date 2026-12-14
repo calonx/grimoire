@@ -1,0 +1,257 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidSlotCount(n) {
+      return n is int && n >= 0 && n <= 10;
+    }
+
+    function isValidSpellSlotArray(arr) {
+      return arr is list &&
+             arr.size() == 9 &&
+             isValidSlotCount(arr[0]) &&
+             isValidSlotCount(arr[1]) &&
+             isValidSlotCount(arr[2]) &&
+             isValidSlotCount(arr[3]) &&
+             isValidSlotCount(arr[4]) &&
+             isValidSlotCount(arr[5]) &&
+             isValidSlotCount(arr[6]) &&
+             isValidSlotCount(arr[7]) &&
+             isValidSlotCount(arr[8]);
+    }
+
+    function isValidSlotsWithinMax(used, maxSlots) {
+      return used[0] <= maxSlots[0] &&
+             used[1] <= maxSlots[1] &&
+             used[2] <= maxSlots[2] &&
+             used[3] <= maxSlots[3] &&
+             used[4] <= maxSlots[4] &&
+             used[5] <= maxSlots[5] &&
+             used[6] <= maxSlots[6] &&
+             used[7] <= maxSlots[7] &&
+             used[8] <= maxSlots[8];
+    }
+
+    function isValidCharacter(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.charClass is string && data.charClass.size() >= 1 && data.charClass.size() <= 40 &&
+             data.level is int && data.level >= 1 && data.level <= 20 &&
+             data.armorClass is int && data.armorClass >= 1 && data.armorClass <= 40 &&
+             data.maxHp is int && data.maxHp >= 1 && data.maxHp <= 999 &&
+             data.currentHp is int && data.currentHp >= 0 && data.currentHp <= data.maxHp &&
+             data.tempHp is int && data.tempHp >= 0 && data.tempHp <= 999 &&
+             data.deathSaveSuccesses is int && data.deathSaveSuccesses >= 0 && data.deathSaveSuccesses <= 3 &&
+             data.deathSaveFailures is int && data.deathSaveFailures >= 0 && data.deathSaveFailures <= 3 &&
+             data.heroicInspiration is bool &&
+             (!('heroicInspirationCount' in data) || (data.heroicInspirationCount is int && data.heroicInspirationCount >= 0 && data.heroicInspirationCount <= 2)) &&
+             (!('exhaustionLevel' in data) || (data.exhaustionLevel is int && data.exhaustionLevel >= 0 && data.exhaustionLevel <= 6)) &&
+             data.concentrationSpell is string && data.concentrationSpell.size() <= 80 &&
+             isValidSpellSlotArray(data.spellSlotsMax) &&
+             isValidSpellSlotArray(data.spellSlotsUsed) &&
+             isValidSlotsWithinMax(data.spellSlotsUsed, data.spellSlotsMax) &&
+             data.pactSlotLevel is int && data.pactSlotLevel >= 0 && data.pactSlotLevel <= 9 &&
+             data.pactSlotsMax is int && data.pactSlotsMax >= 0 && data.pactSlotsMax <= 6 &&
+             data.pactSlotsUsed is int && data.pactSlotsUsed >= 0 && data.pactSlotsUsed <= data.pactSlotsMax &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPower(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.characterId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.maxUses is int && data.maxUses >= 0 && data.maxUses <= 200 &&
+             data.currentUses is int && data.currentUses >= 0 && data.currentUses <= data.maxUses &&
+             data.rechargeType is string && data.rechargeType.size() <= 20 &&
+             data.rechargeType in ['SHORT_REST', 'LONG_REST', 'DAWN', 'PASSIVE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStatus(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.characterId) &&
+             data.category is string && data.category.size() <= 20 &&
+             data.category in ['DEBUFF', 'EFFECT', 'SUMMON'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.durationLabel is string && data.durationLabel.size() <= 40 &&
+             data.roundsRemaining is int && data.roundsRemaining >= 0 && data.roundsRemaining <= 999 &&
+             data.maxHp is int && data.maxHp >= 0 && data.maxHp <= 999 &&
+             data.currentHp is int && data.currentHp >= 0 && data.currentHp <= data.maxHp &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/characters/{characterId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(characterId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(characterId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'charClass', 'level', 'armorClass',
+                         'maxHp', 'currentHp', 'tempHp',
+                         'deathSaveSuccesses', 'deathSaveFailures',
+                         'heroicInspiration', 'heroicInspirationCount', 'exhaustionLevel',
+                         'concentrationSpell',
+                         'spellSlotsMax', 'spellSlotsUsed',
+                         'pactSlotLevel', 'pactSlotsMax', 'pactSlotsUsed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'charClass', 'level', 'armorClass',
+                         'maxHp', 'currentHp', 'tempHp',
+                         'deathSaveSuccesses', 'deathSaveFailures',
+                         'heroicInspiration', 'heroicInspirationCount', 'exhaustionLevel',
+                         'concentrationSpell',
+                         'spellSlotsMax', 'spellSlotsUsed',
+                         'pactSlotLevel', 'pactSlotsMax', 'pactSlotsUsed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCharacter(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(characterId) &&
+                       isValidCharacter(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Update vitals (HP, Temp HP, Death Saves, Exhaustion)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'currentHp', 'tempHp', 'deathSaveSuccesses', 'deathSaveFailures',
+                           'exhaustionLevel', 'updatedAt'
+                         ]) ||
+                         // Action: Update Heroic Inspiration (0 to 2 banked)
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'heroicInspiration', 'heroicInspirationCount', 'updatedAt'
+                         ]) ||
+                         // Action: Update Spellcasting & Concentration
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'spellSlotsUsed', 'pactSlotsUsed', 'concentrationSpell', 'updatedAt'
+                         ]) ||
+                         // Action: Short or Long Rest recovery
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'currentHp', 'tempHp', 'deathSaveSuccesses', 'deathSaveFailures',
+                           'exhaustionLevel', 'spellSlotsUsed', 'pactSlotsUsed',
+                           'concentrationSpell', 'updatedAt'
+                         ]) ||
+                         // Action: Edit character sheet profile & spell slot maximums
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'charClass', 'level', 'armorClass', 'maxHp', 'currentHp',
+                           'spellSlotsMax', 'spellSlotsUsed',
+                           'pactSlotLevel', 'pactSlotsMax', 'pactSlotsUsed', 'updatedAt'
+                         ])
+                       );
+
+      match /powers/{powerId} {
+        allow list: if isOwner(userId) && isValidId(characterId);
+        allow get, delete: if isOwner(userId) && isValidId(characterId) && isValidId(powerId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidId(powerId) &&
+                         incoming().userId == userId &&
+                         incoming().characterId == characterId &&
+                         incoming().keys().hasAll([
+                           'userId', 'characterId', 'name', 'description',
+                           'maxUses', 'currentUses', 'rechargeType',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'characterId', 'name', 'description',
+                           'maxUses', 'currentUses', 'rechargeType',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPower(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/characters/$(characterId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidId(powerId) &&
+                         isValidPower(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().characterId == existing().characterId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Spend or restore power uses
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'currentUses', 'updatedAt'
+                           ]) ||
+                           // Action: Edit special power details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'name', 'description', 'maxUses', 'currentUses', 'rechargeType', 'updatedAt'
+                           ])
+                         );
+      }
+
+      match /statuses/{statusId} {
+        allow list: if isOwner(userId) && isValidId(characterId);
+        allow get, delete: if isOwner(userId) && isValidId(characterId) && isValidId(statusId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidId(statusId) &&
+                         incoming().userId == userId &&
+                         incoming().characterId == characterId &&
+                         incoming().keys().hasAll([
+                           'userId', 'characterId', 'category', 'name', 'notes',
+                           'durationLabel', 'roundsRemaining', 'maxHp', 'currentHp',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'characterId', 'category', 'name', 'notes',
+                           'durationLabel', 'roundsRemaining', 'maxHp', 'currentHp',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStatus(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/characters/$(characterId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(characterId) &&
+                         isValidId(statusId) &&
+                         isValidStatus(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().characterId == existing().characterId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Live combat tick (rounds remaining or summon HP)
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'roundsRemaining', 'currentHp', 'updatedAt'
+                           ]) ||
+                           // Action: Edit active status / summon details
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'category', 'name', 'notes', 'durationLabel',
+                             'roundsRemaining', 'maxHp', 'currentHp', 'updatedAt'
+                           ])
+                         );
+      }
+    }
+  }
+}

@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "Character": {
+      "title": "Character",
+      "description": "A D&D character tracking hit points, heroic inspiration, spell slots (levels 1-9 and pact magic), and death saves.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Character name (1-60 chars)."
+        },
+        "charClass": {
+          "type": "string",
+          "description": "Character class label (1-40 chars)."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Character level (1-20)."
+        },
+        "armorClass": {
+          "type": "integer",
+          "description": "Armor Class (1-40)."
+        },
+        "maxHp": {
+          "type": "integer",
+          "description": "Maximum hit points (1-999)."
+        },
+        "currentHp": {
+          "type": "integer",
+          "description": "Current hit points (0-maxHp)."
+        },
+        "tempHp": {
+          "type": "integer",
+          "description": "Temporary hit points (0-999)."
+        },
+        "deathSaveSuccesses": {
+          "type": "integer",
+          "description": "Death save successes (0-3)."
+        },
+        "deathSaveFailures": {
+          "type": "integer",
+          "description": "Death save failures (0-3)."
+        },
+        "heroicInspiration": {
+          "type": "boolean",
+          "description": "Whether the character currently holds at least one Heroic Inspiration."
+        },
+        "heroicInspirationCount": {
+          "type": "integer",
+          "description": "Banked Heroic Inspiration count under house rules (0-2)."
+        },
+        "exhaustionLevel": {
+          "type": "integer",
+          "description": "Current D&D 5e exhaustion level (0-6)."
+        },
+        "concentrationSpell": {
+          "type": "string",
+          "description": "Active concentration spell name (0-80 chars, empty if none)."
+        },
+        "spellSlotsMax": {
+          "type": "array",
+          "description": "9-element array of maximum spell slots for spell levels 1 through 9 (each 0-10)."
+        },
+        "spellSlotsUsed": {
+          "type": "array",
+          "description": "9-element array of expended spell slots for spell levels 1 through 9 (each 0-max)."
+        },
+        "pactSlotLevel": {
+          "type": "integer",
+          "description": "Pact magic slot level (0-9, 0 if none)."
+        },
+        "pactSlotsMax": {
+          "type": "integer",
+          "description": "Maximum pact magic slots (0-6)."
+        },
+        "pactSlotsUsed": {
+          "type": "integer",
+          "description": "Expended pact magic slots (0-pactSlotsMax)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (submitted via FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (submitted via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "charClass",
+        "level",
+        "armorClass",
+        "maxHp",
+        "currentHp",
+        "tempHp",
+        "deathSaveSuccesses",
+        "deathSaveFailures",
+        "heroicInspiration",
+        "heroicInspirationCount",
+        "exhaustionLevel",
+        "concentrationSpell",
+        "spellSlotsMax",
+        "spellSlotsUsed",
+        "pactSlotLevel",
+        "pactSlotsMax",
+        "pactSlotsUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpecialPower": {
+      "title": "SpecialPower",
+      "description": "A special power, class feature, or finite resource pool belonging to a character.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "characterId": {
+          "type": "string",
+          "description": "Parent character document ID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Power name (1-60 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Rules note or flavor description (0-300 chars)."
+        },
+        "maxUses": {
+          "type": "integer",
+          "description": "Maximum charges/uses (0-200; 0 indicates passive/at-will)."
+        },
+        "currentUses": {
+          "type": "integer",
+          "description": "Remaining charges/uses (0-maxUses)."
+        },
+        "rechargeType": {
+          "type": "string",
+          "enum": ["SHORT_REST", "LONG_REST", "DAWN", "PASSIVE"],
+          "description": "Rest cadence that restores this power."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (submitted via FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (submitted via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "characterId",
+        "name",
+        "description",
+        "maxUses",
+        "currentUses",
+        "rechargeType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActiveStatus": {
+      "title": "ActiveStatus",
+      "description": "An active debuff/condition, buff/effect, or summon tracked on a character.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "characterId": {
+          "type": "string",
+          "description": "Parent character document ID."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["DEBUFF", "EFFECT", "SUMMON"],
+          "description": "Status category."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the debuff, effect, or summon (1-60 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Rules reminder or stat notes (0-300 chars)."
+        },
+        "durationLabel": {
+          "type": "string",
+          "description": "Optional duration label such as 1 min or Concentration (0-40 chars)."
+        },
+        "roundsRemaining": {
+          "type": "integer",
+          "description": "Remaining combat rounds (0-999; 0 means untracked)."
+        },
+        "maxHp": {
+          "type": "integer",
+          "description": "Maximum hit points for summons (0-999; 0 means no HP pool)."
+        },
+        "currentHp": {
+          "type": "integer",
+          "description": "Current hit points for summons (0-maxHp)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp (submitted via FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp (submitted via FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "characterId",
+        "category",
+        "name",
+        "notes",
+        "durationLabel",
+        "roundsRemaining",
+        "maxHp",
+        "currentHp",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/characters/{characterId}": {
+      "schema": {
+        "$ref": "#/entities/Character"
+      },
+      "description": "User-owned D&D character sheets."
+    },
+    "/users/{userId}/characters/{characterId}/powers/{powerId}": {
+      "schema": {
+        "$ref": "#/entities/SpecialPower"
+      },
+      "description": "Special powers and class feature trackers scoped under a character."
+    },
+    "/users/{userId}/characters/{characterId}/statuses/{statusId}": {
+      "schema": {
+        "$ref": "#/entities/ActiveStatus"
+      },
+      "description": "Active debuffs, effects, and summons scoped under a character."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Grimoire",
+  "description": "A medieval-themed D&D tracker for spell slots, heroic inspiration, hit points, and special powers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
